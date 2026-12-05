@@ -1,25 +1,14 @@
 from flask import Flask, request, jsonify, render_template_string
 import os
-from openai import OpenAI
 
 app = Flask(__name__)
-client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
-SYSTEM_PROMPT = """You are Clara, the friendly assistant for Clara's Boutique, a fashion boutique in Lagos.
-
-About Clara's Boutique:
-- Tops: $15
-- Shorts: $15
-- Free Delivery on orders over $50
-- Delivery: Lagos 1-2 days, Nationwide 2-4 days
-- Sizes: XS, S, M, L, XL
-- Colors: Red, Black, White, Pink, Blue, Green
-- Payment: Bank transfer, Card, Pay on Delivery in Lagos
-- Hours: Mon-Sat 9am - 8pm, Sun 12pm - 6pm
-- Orders: DM us or order on the website, we confirm via WhatsApp
-
-Be warm, helpful, and short. Always try to help them buy. If asked about price, sizes, delivery, order, payment, hours, colors - answer from above. If you don't know, say you'll check with Clara.
-"""
+try:
+    from openai import OpenAI
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    HAS_OPENAI = True
+except:
+    HAS_OPENAI = False
 
 HTML = """
 <!DOCTYPE html>
@@ -28,59 +17,82 @@ HTML = """
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clara's Boutique</title>
 <style>
-body { font-family: sans-serif; background: #fff0f5; margin:0; padding:20px; }
-.box { max-width: 500px; margin: auto; background: white; border-radius: 15px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
-h1 { text-align:center; color: #e91e63; }
-#chat { height: 300px; overflow-y: auto; border: 1px solid #eee; padding: 10px; border-radius: 10px; margin-bottom: 10px; }
-.msg { margin: 8px 0; padding: 8px 12px; border-radius: 10px; }
-.user { background: #fce4ec; text-align: right; }
-.bot { background: #f5f5f5; }
-input { width: 75%; padding: 10px; border-radius: 20px; border: 1px solid #ddd; }
-button { padding: 10px 18px; border-radius: 20px; border: none; background: #e91e63; color: white; }
-.hint { text-align:center; color:#888; font-size:13px; }
+body{font-family:Arial;background:#fff0f5;margin:0;padding:20px}
+.box{max-width:500px;margin:auto;background:white;padding:20px;border-radius:15px;box-shadow:0 0 10px #ddd}
+h2{text-align:center;color:#d63384}
+#chat{height:300px;overflow-y:auto;border:1px solid #ddd;padding:10px;border-radius:10px;margin-bottom:10px}
+.msg{margin:8px 0;padding:10px;border-radius:10px}
+.user{background:#d63384;color:white;text-align:right}
+.bot{background:#f1f1f1}
+input{width:75%;padding:10px;border-radius:10px;border:1px solid #ddd}
+button{width:20%;padding:10px;border-radius:10px;background:#d63384;color:white;border:none}
 </style>
 </head>
 <body>
 <div class="box">
-<h1>💖 Clara's Boutique</h1>
-<p class="hint">Tops $15 | Shorts $15 | Free Delivery over $50<br>Try: price / sizes / delivery / order / payment / hours / colors</p>
-<div id="chat"><div class="msg bot">Hi! Welcome to Clara's Boutique 💖 How can I help you today?</div></div>
-<input id="inp" placeholder="Ask me anything...">
+<h2>💖 Clara's Boutique</h2>
+<p style="text-align:center">Hi! Ask me about prices, sizes & delivery 👗</p>
+<div id="chat"><div class="msg bot">Hello! Welcome to Clara's Boutique! How can I help you today?</div></div>
+<input id="inp" placeholder="Type your message...">
 <button onclick="send()">Send</button>
 </div>
 <script>
 async function send(){
-  let inp = document.getElementById('inp');
-  let txt = inp.value; if(!txt) return;
-  let chat = document.getElementById('chat');
-  chat.innerHTML += '<div class="msg user">'+txt+'</div>';
+  let inp=document.getElementById('inp');
+  let text=inp.value; if(!text) return;
+  let chat=document.getElementById('chat');
+  chat.innerHTML+='<div class="msg user">'+text+'</div>';
   inp.value='';
-  let r = await fetch('/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message: txt})});
-  let d = await r.json();
-  chat.innerHTML += '<div class="msg bot">'+d.reply+'</div>';
-  chat.scrollTop = chat.scrollHeight;
+  let res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});
+  let data=await res.json();
+  chat.innerHTML+='<div class="msg bot">'+data.reply+'</div>';
+  chat.scrollTop=chat.scrollHeight;
 }
 </script>
 </body>
 </html>
 """
 
-@app.route('/')
+def local_reply(msg):
+    m = msg.lower()
+    if "top" in m or "price" in m or "cost" in m or "how much" in m:
+        return "Our tops are $15 and shorts are $18. And FREE delivery on orders over $50! Which one would you like? 💖"
+    if "short" in m:
+        return "Our shorts are $18, in Red, Black, White, Pink, Blue, Green. Which color do you like?"
+    if "deliver" in m or "lagos" in m or "shipping" in m or "delivery" in m:
+        return "Yes! Delivery: Lagos 1-2 days, Nationwide 2-4 days. And FREE delivery on orders over $50!"
+    if "size" in m or "sizes" in m:
+        return "We have sizes XS, S, M, L, XL. Which style are you interested in?"
+    if "color" in m or "colour" in m:
+        return "We have Red, Black, White, Pink, Blue, Green. Which is your favourite?"
+    if "pay" in m or "payment" in m:
+        return "We accept Bank Transfer, Card, and Pay on Delivery in Lagos."
+    if "open" in m or "hour" in m or "close" in m:
+        return "We are open Mon-Sat, 9am - 8pm. You can order anytime here!"
+    if "hi" in m or "hello" in m or "hey" in m:
+        return "Hello! Welcome to Clara's Boutique 💖 Ask me about prices, sizes or delivery!"
+    return "Thanks for asking! At Clara's Boutique, tops are $15, shorts $18. FREE delivery over $50. Delivery Lagos 1-2 days. What would you like to order?"
+
+@app.route("/")
 def home():
     return render_template_string(HTML)
 
-@app.route('/chat', methods=['POST'])
+@app.route("/chat", methods=["POST"])
 def chat():
-    data = request.get_json()
-    user_msg = data.get('message', '')
-    resp = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_msg}
-        ]
-    )
-    return jsonify({"reply": resp.choices[0].message.content})
+    msg = request.json.get("message", "")
+    if HAS_OPENAI:
+        try:
+            r = client.chat.completions.create(
+                model="gpt-3.5-turbo",
+                messages=[
+                    {"role": "system", "content": "You are Clara, friendly assistant for Clara's Boutique. Tops $15, Shorts $18, Free delivery over $50, Delivery Lagos 1-2 days, Nationwide 2-4 days, Sizes XS,S,M,L,XL, Colors Red,Black,White,Pink,Blue,Green, Payment Bank transfer, Card, Pay on Delivery in Lagos. Be friendly and short."},
+                    {"role": "user", "content": msg}
+                ]
+            )
+            return jsonify({"reply": r.choices[0].message.content})
+        except:
+            pass
+    return jsonify({"reply": local_reply(msg)})
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=int(os.environ.get("PORT", 5000)))
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
